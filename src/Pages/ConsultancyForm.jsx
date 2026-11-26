@@ -23,6 +23,13 @@ import {
   FaGraduationCap,
   FaSpinner,
   FaBuilding,
+  FaPlus,
+  FaTrash,
+  FaIdCard,
+  FaStar,
+  FaUserShield,
+  FaCalendarAlt,
+  FaCheck,
 } from "react-icons/fa";
 import JobDetailsModal from "../Components/Recruitment/JobDetailsModal";
 import PrivacyNoticeModal from "../Components/Recruitment/PrivacyNoticeModal";
@@ -32,6 +39,12 @@ import OriginalFresherForm from "../Components/Recruitment/OriginalFresherForm";
 const ConsultancyForm = () => {
   // Ensure baseURL is cleanly formatted
   const API_BASE = baseURL.endsWith("/") ? baseURL : `${baseURL}/`;
+
+  // Check if current user is an authorized staff / admin / recruiter
+  const storedUserType = localStorage.getItem("userType");
+  const storedToken = localStorage.getItem("token");
+  const isAuthorizedStaff = Boolean(storedToken && storedUserType === "admin");
+  const [recruiterMode, setRecruiterMode] = useState(isAuthorizedStaff);
 
   // State: Job vacancies & filtering
   const [jobs, setJobs] = useState([]);
@@ -52,10 +65,22 @@ const ConsultancyForm = () => {
 
   // State: Form Inputs (Standard React controlled inputs for fluid typing & editing)
   const [formData, setFormData] = useState({
+    // Core info
     fullName: "",
     email: "",
     mobileNumber: "",
     employeeNumber: "",
+
+    // 1. Job & Candidate Details
+    jobPostingId: "",
+    jobSeekerId: "",
+    vendorName: "Tekisky Pvt Ltd",
+    positionApplied: "",
+    requisitionReceivedDate: "",
+    candidateNameAsPerPan: "",
+    relocation: "Yes",
+    workMode: "Both", // Work From Office / Work From Home / Both
+
     // Experienced specific
     primarySkill: "",
     totalExperience: "",
@@ -67,24 +92,92 @@ const ConsultancyForm = () => {
     linkedIn: "",
     currentCTC: "",
     expectedCTC: "",
+
+    // 2. Employment Details
+    currentEmployerName: "",
+    employmentFromDate: "",
+    employmentToDate: "",
+    employmentType: "FTE", // FTE / Contract
+    overseasExperience: "No", // Yes / No
+    lastWorkingDay: "",
+    benchOrMarketProfile: "Market Profile", // Bench Profile / Market Profile
+    contractRoleAwareness: "Yes", // Yes / No
+    holdingOtherOffers: "No", // Yes / No
+    reasonForChange: "",
+    shiftAvailability: "Yes", // Yes / No
+
+    // 4. Deloitte Details
+    earlierWorkedWithDeloitte: "No", // Yes / No
+    deloitteTenureFrom: "",
+    deloitteTenureTo: "",
+    deloitteEmploymentType: "FTE",
+    deloitteEntity: "",
+    reasonForLeavingDeloitte: "",
+
+    // 5. Other Information
+    relevantDocuments: "All documents available (Payslips, Offer Letter, Experience Letter, Form 16)",
+    longLeavePlan: "No",
+    otherComments: "",
+
+    // 6. Recruiter Details (Staff Only)
+    deloitteRecruiter: "",
+    deloitteCRM: "",
+    vendorRecruiterName: "",
+    vendorCoordinator: "",
+
     // Fresher specific
     highestQualification: "B.E / B.Tech",
     graduationYear: "2025",
     skills: "",
     internshipDetails: "",
+
     // Shared
     privacyConsent: true,
   });
 
+  // Dynamic Skills Assessment (Top 3 initial empty rows matching Candidate Screening Sheet)
+  const [skillsAssessment, setSkillsAssessment] = useState([
+    {
+      skillName: "",
+      projectsHandled: "",
+      relevantExperience: "",
+      candidateRating: "",
+      recruiterRating: "",
+    },
+    {
+      skillName: "",
+      projectsHandled: "",
+      relevantExperience: "",
+      candidateRating: "",
+      recruiterRating: "",
+    },
+    {
+      skillName: "",
+      projectsHandled: "",
+      relevantExperience: "",
+      candidateRating: "",
+      recruiterRating: "",
+    },
+  ]);
+
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeError, setResumeError] = useState("");
+  const [panCardFile, setPanCardFile] = useState(null);
+  const [panCardError, setPanCardError] = useState("");
+  const [offerLetterFile, setOfferLetterFile] = useState(null);
+  const [offerLetterError, setOfferLetterError] = useState("");
+  const [salarySlipFile, setSalarySlipFile] = useState(null);
+  const [salarySlipError, setSalarySlipError] = useState("");
+  const offerLetterInputRef = useRef(null);
+  const salarySlipInputRef = useRef(null);
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // References for smooth scrolling
+  // References for smooth scrolling and file inputs
   const jobsSectionRef = useRef(null);
   const applySectionRef = useRef(null);
   const fileInputRef = useRef(null);
+  const panFileInputRef = useRef(null);
 
   // SEO & Schema Initialization
   useEffect(() => {
@@ -242,12 +335,16 @@ const ConsultancyForm = () => {
       setFormData((prev) => ({
         ...prev,
         skills: job.primarySkill || prev.skills,
+        positionApplied: job.title || prev.positionApplied,
+        jobPostingId: job.jobId || "DLTJP-" + (job._id ? job._id.slice(-6) : "001"),
       }));
     } else {
       setCandidateCategory("Experienced");
       setFormData((prev) => ({
         ...prev,
         primarySkill: job.primarySkill || job.title,
+        positionApplied: job.title || prev.positionApplied,
+        jobPostingId: job.jobId || "DLTJP-" + (job._id ? job._id.slice(-6) : "001"),
       }));
     }
 
@@ -260,6 +357,11 @@ const ConsultancyForm = () => {
   // Clear specific job and apply generally
   const handleClearSelectedJob = () => {
     setApplyingJob(null);
+    setFormData((prev) => ({
+      ...prev,
+      positionApplied: "",
+      jobPostingId: "",
+    }));
   };
 
   // Scroll to open jobs section
@@ -326,6 +428,114 @@ const ConsultancyForm = () => {
     }
 
     setResumeFile(file);
+  };
+
+  // Handle PAN Card file selection
+  const handleOfferLetterFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) validateAndSetOfferLetter(file);
+  };
+
+  const validateAndSetOfferLetter = (file) => {
+    setOfferLetterError("");
+    const validExtensions = ["pdf", "doc", "docx", "jpg", "jpeg", "png"];
+    const fileExt = file.name.split(".").pop().toLowerCase();
+    if (!validExtensions.includes(fileExt)) {
+      setOfferLetterError("Please upload a PDF, DOC, DOCX, JPG, or PNG document.");
+      setOfferLetterFile(null);
+      return;
+    }
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setOfferLetterError("File size exceeds 5MB limit. Please upload a smaller file.");
+      setOfferLetterFile(null);
+      return;
+    }
+    setOfferLetterFile(file);
+  };
+
+  const handleSalarySlipFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) validateAndSetSalarySlip(file);
+  };
+
+  const validateAndSetSalarySlip = (file) => {
+    setSalarySlipError("");
+    const validExtensions = ["pdf", "doc", "docx", "jpg", "jpeg", "png"];
+    const fileExt = file.name.split(".").pop().toLowerCase();
+    if (!validExtensions.includes(fileExt)) {
+      setSalarySlipError("Please upload a PDF, DOC, DOCX, JPG, or PNG document.");
+      setSalarySlipFile(null);
+      return;
+    }
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setSalarySlipError("File size exceeds 5MB limit. Please upload a smaller file.");
+      setSalarySlipFile(null);
+      return;
+    }
+    setSalarySlipFile(file);
+  };
+
+  const handlePanFileChange = (e) => {
+    const file = e.target.files?.[0];
+    validateAndSetPanFile(file);
+  };
+
+  const validateAndSetPanFile = (file) => {
+    setPanCardError("");
+    if (!file) {
+      setPanCardFile(null);
+      return;
+    }
+
+    const validExtensions = [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"];
+    const fileExt = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+
+    if (!validExtensions.includes(fileExt)) {
+      setPanCardError("Please upload a PDF, DOC, DOCX, JPG, or PNG document.");
+      setPanCardFile(null);
+      return;
+    }
+
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setPanCardError("File size exceeds 5MB limit. Please upload a smaller file.");
+      setPanCardFile(null);
+      return;
+    }
+
+    setPanCardFile(file);
+  };
+
+  // Dynamic Skills Assessment handlers
+  const handleSkillChange = (index, field, value) => {
+    setSkillsAssessment((prev) => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        [field]: value,
+      };
+      return updated;
+    });
+  };
+
+  const handleAddSkill = () => {
+    setSkillsAssessment((prev) => [
+      ...prev,
+      {
+        skillName: "",
+        projectsHandled: "",
+        relevantExperience: "",
+        candidateRating: "",
+        recruiterRating: "",
+      },
+    ]);
+  };
+
+  const handleRemoveSkill = (index) => {
+    if (skillsAssessment.length <= 1) return;
+    setSkillsAssessment((prev) => prev.filter((_, i) => i !== index));
   };
 
   // Form Validation
@@ -427,6 +637,79 @@ const ConsultancyForm = () => {
         submissionData.append("employeeNumber", formData.employeeNumber.trim());
       }
 
+      // Candidate Screening Sheet - Section 1: Job & Candidate Details
+      submissionData.append("jobPostingId", formData.jobPostingId.trim());
+      submissionData.append("jobSeekerId", formData.jobSeekerId.trim());
+      submissionData.append("vendorName", formData.vendorName.trim() || "Tekisky Pvt Ltd");
+      submissionData.append(
+        "positionApplied",
+        formData.positionApplied.trim() ||
+          (applyingJob ? applyingJob.title : formData.primarySkill)
+      );
+      submissionData.append("requisitionReceivedDate", formData.requisitionReceivedDate);
+      submissionData.append(
+        "candidateNameAsPerPan",
+        formData.candidateNameAsPerPan.trim() || formData.fullName.trim()
+      );
+      submissionData.append("relocation", formData.relocation);
+      submissionData.append("workMode", formData.workMode || formData.preferredWorkMode);
+
+      // Section 2: Employment Details
+      submissionData.append("currentEmployerName", formData.currentEmployerName.trim());
+      submissionData.append("employmentFromDate", formData.employmentFromDate);
+      submissionData.append("employmentToDate", formData.employmentToDate);
+      submissionData.append("employmentType", formData.employmentType);
+      submissionData.append("overseasExperience", formData.overseasExperience);
+      submissionData.append("lastWorkingDay", formData.lastWorkingDay);
+      submissionData.append("benchOrMarketProfile", formData.benchOrMarketProfile);
+      submissionData.append("contractRoleAwareness", formData.contractRoleAwareness);
+      submissionData.append("holdingOtherOffers", formData.holdingOtherOffers);
+      submissionData.append("reasonForChange", formData.reasonForChange.trim());
+      submissionData.append("shiftAvailability", formData.shiftAvailability);
+
+      // Section 3: Skills Assessment
+      submissionData.append("skillsAssessment", JSON.stringify(skillsAssessment));
+
+      // Section 4: Deloitte Details
+      submissionData.append(
+        "earlierWorkedWithDeloitte",
+        formData.earlierWorkedWithDeloitte
+      );
+      if (formData.earlierWorkedWithDeloitte === "Yes") {
+        submissionData.append("deloitteTenureFrom", formData.deloitteTenureFrom);
+        submissionData.append("deloitteTenureTo", formData.deloitteTenureTo);
+        submissionData.append(
+          "deloitteEmploymentType",
+          formData.deloitteEmploymentType
+        );
+        submissionData.append("deloitteEntity", formData.deloitteEntity.trim());
+        submissionData.append(
+          "reasonForLeavingDeloitte",
+          formData.reasonForLeavingDeloitte.trim()
+        );
+      }
+
+      // Section 5: Other Information
+      submissionData.append("relevantDocuments", formData.relevantDocuments.trim());
+      submissionData.append("longLeavePlan", formData.longLeavePlan.trim());
+      submissionData.append("otherComments", formData.otherComments.trim());
+
+      // Section 6: Recruiter Details (Staff Only)
+      if (formData.deloitteRecruiter)
+        submissionData.append("deloitteRecruiter", formData.deloitteRecruiter.trim());
+      if (formData.deloitteCRM)
+        submissionData.append("deloitteCRM", formData.deloitteCRM.trim());
+      if (formData.vendorRecruiterName)
+        submissionData.append(
+          "vendorRecruiterName",
+          formData.vendorRecruiterName.trim()
+        );
+      if (formData.vendorCoordinator)
+        submissionData.append(
+          "vendorCoordinator",
+          formData.vendorCoordinator.trim()
+        );
+
       if (candidateCategory === "Experienced") {
         submissionData.append("primarySkill", formData.primarySkill.trim());
         submissionData.append("yearsOfExperience", formData.totalExperience.trim());
@@ -454,6 +737,15 @@ const ConsultancyForm = () => {
       if (resumeFile) {
         submissionData.append("resume", resumeFile);
       }
+      if (offerLetterFile) {
+        submissionData.append("offerLetter", offerLetterFile);
+      }
+      if (salarySlipFile) {
+        submissionData.append("salarySlip", salarySlipFile);
+      }
+      if (panCardFile) {
+        submissionData.append("panCard", panCardFile);
+      }
 
       const response = await axios.post(
         `${API_BASE}consultancy/uploadResume`,
@@ -467,7 +759,7 @@ const ConsultancyForm = () => {
 
       // Successfully submitted
       setSubmissionResult({
-        applicationId: response.data.applicationId || "TK-" + Date.now().toString().slice(-6),
+        applicationId: response.data.applicationId || `Tekisky-${Math.floor(100 + Math.random() * 900)}`,
         jobTitle: applyingJob ? applyingJob.title : "",
         applicationType: applyingJob ? "job_specific" : "general",
         candidateCategory,
@@ -479,6 +771,14 @@ const ConsultancyForm = () => {
         email: "",
         mobileNumber: "",
         employeeNumber: "",
+        jobPostingId: "",
+        jobSeekerId: "",
+        vendorName: "Tekisky Pvt Ltd",
+        positionApplied: "",
+        requisitionReceivedDate: "",
+        candidateNameAsPerPan: "",
+        relocation: "Yes",
+        workMode: "Both",
         primarySkill: "",
         totalExperience: "",
         relevantExperience: "",
@@ -489,6 +789,30 @@ const ConsultancyForm = () => {
         linkedIn: "",
         currentCTC: "",
         expectedCTC: "",
+        currentEmployerName: "",
+        employmentFromDate: "",
+        employmentToDate: "",
+        employmentType: "FTE",
+        overseasExperience: "No",
+        lastWorkingDay: "",
+        benchOrMarketProfile: "Market Profile",
+        contractRoleAwareness: "Yes",
+        holdingOtherOffers: "No",
+        reasonForChange: "",
+        shiftAvailability: "Yes",
+        earlierWorkedWithDeloitte: "No",
+        deloitteTenureFrom: "",
+        deloitteTenureTo: "",
+        deloitteEmploymentType: "FTE",
+        deloitteEntity: "",
+        reasonForLeavingDeloitte: "",
+        relevantDocuments: "All documents available (Payslips, Offer Letter, Experience Letter, Form 16)",
+        longLeavePlan: "No",
+        otherComments: "",
+        deloitteRecruiter: "",
+        deloitteCRM: "",
+        vendorRecruiterName: "",
+        vendorCoordinator: "",
         highestQualification: "B.E / B.Tech",
         graduationYear: "2025",
         skills: "",
@@ -496,8 +820,33 @@ const ConsultancyForm = () => {
         privacyConsent: true,
       });
       setResumeFile(null);
+      setPanCardFile(null);
+      setSkillsAssessment([
+        {
+          skillName: "",
+          projectsHandled: "",
+          relevantExperience: "",
+          candidateRating: "",
+          recruiterRating: "",
+        },
+        {
+          skillName: "",
+          projectsHandled: "",
+          relevantExperience: "",
+          candidateRating: "",
+          recruiterRating: "",
+        },
+        {
+          skillName: "",
+          projectsHandled: "",
+          relevantExperience: "",
+          candidateRating: "",
+          recruiterRating: "",
+        },
+      ]);
       setApplyingJob(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (panFileInputRef.current) panFileInputRef.current.value = "";
     } catch (error) {
       console.error("Submission error:", error);
       Swal.fire({
@@ -1082,23 +1431,103 @@ const ConsultancyForm = () => {
           {candidateCategory === "Experienced" ? (
             <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-10 shadow-lg">
               <form onSubmit={handleSubmit} noValidate className="space-y-6">
-              {/* Common Section: Personal Info */}
-              <div>
-                <h3 className="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-[#0092d5]">
-                    1
+              {/* Staff / Recruiter Mode Banner */}
+              {isAuthorizedStaff && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-blue-900 font-medium">
+                    <FaUserShield className="h-4 w-4 text-[#0092d5]" />
+                    <span>
+                      Logged in as Authorized Staff / Recruiter: Candidate Screening Sheet fields unlocked.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRecruiterMode(!recruiterMode)}
+                    className="rounded-lg bg-white border border-blue-300 px-3 py-1 font-semibold text-[#0092d5] hover:bg-blue-50 transition"
+                  >
+                    {recruiterMode ? "Hide Recruiter Section" : "Show Recruiter Section"}
+                  </button>
+                </div>
+              )}
+
+              {/* SECTION 1: JOB & CANDIDATE DETAILS */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      1
+                    </span>
+                    <span>Job & Candidate Details</span>
+                  </div>
+                  <span className="text-[11px] font-normal text-gray-400">
+                    Candidate Screening Form
                   </span>
-                  Contact Information
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Position Applied */}
+                  <div>
+                    <label
+                      htmlFor="positionApplied"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Position Applied
+                    </label>
+                    <input
+                      type="text"
+                      id="positionApplied"
+                      name="positionApplied"
+                      placeholder="e.g. Frontend Developer / SAP CPI"
+                      value={formData.positionApplied || (applyingJob ? applyingJob.title : formData.primarySkill)}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Requisition Received Date */}
+                  <div>
+                    <label
+                      htmlFor="requisitionReceivedDate"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Requisition Received Date
+                    </label>
+                    <input
+                      type="date"
+                      id="requisitionReceivedDate"
+                      name="requisitionReceivedDate"
+                      value={formData.requisitionReceivedDate}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Candidate Name as per PAN */}
+                  <div>
+                    <label
+                      htmlFor="candidateNameAsPerPan"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Candidate Name as per PAN
+                    </label>
+                    <input
+                      type="text"
+                      id="candidateNameAsPerPan"
+                      name="candidateNameAsPerPan"
+                      placeholder="Exact name matching official PAN"
+                      value={formData.candidateNameAsPerPan}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
                   {/* Full Name */}
                   <div className="sm:col-span-2">
                     <label
                       htmlFor="fullName"
                       className="block text-xs font-semibold text-gray-700 mb-1"
                     >
-                      Full Name <span className="text-red-500">*</span>
+                      Full Candidate Name <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -1154,7 +1583,7 @@ const ConsultancyForm = () => {
                       htmlFor="mobileNumber"
                       className="block text-xs font-semibold text-gray-700 mb-1"
                     >
-                      Mobile Number <span className="text-red-500">*</span>
+                      Contact / Mobile Number <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="tel"
@@ -1177,16 +1606,212 @@ const ConsultancyForm = () => {
                     )}
                   </div>
 
-                  {/* Employee Number (Optional) */}
-                  <div className="sm:col-span-2">
+                  {/* Primary Skill */}
+                  <div>
+                    <label
+                      htmlFor="primarySkill"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Primary Skill / Core Stack <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="primarySkill"
+                      name="primarySkill"
+                      placeholder="e.g. Node.js / React / SAP CPI"
+                      value={formData.primarySkill}
+                      onChange={handleInputChange}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
+                        formErrors.primarySkill
+                          ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                          : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
+                      }`}
+                    />
+                    {formErrors.primarySkill && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.primarySkill}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Total Experience */}
+                  <div>
+                    <label
+                      htmlFor="totalExperience"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Total Experience (Years) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="totalExperience"
+                      name="totalExperience"
+                      placeholder="e.g. 4.3"
+                      value={formData.totalExperience}
+                      onChange={handleInputChange}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
+                        formErrors.totalExperience
+                          ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                          : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
+                      }`}
+                    />
+                    {formErrors.totalExperience && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.totalExperience}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Relevant Experience */}
+                  <div>
+                    <label
+                      htmlFor="relevantExperience"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Relevant Experience (Years) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="relevantExperience"
+                      name="relevantExperience"
+                      placeholder="e.g. 4.0"
+                      value={formData.relevantExperience}
+                      onChange={handleInputChange}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
+                        formErrors.relevantExperience
+                          ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                          : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
+                      }`}
+                    />
+                    {formErrors.relevantExperience && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.relevantExperience}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Current Location */}
+                  <div>
+                    <label
+                      htmlFor="currentLocation"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Current Location <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="currentLocation"
+                      name="currentLocation"
+                      placeholder="e.g. Pune / Nanded / Hyderabad"
+                      value={formData.currentLocation}
+                      onChange={handleInputChange}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
+                        formErrors.currentLocation
+                          ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                          : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
+                      }`}
+                    />
+                    {formErrors.currentLocation && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.currentLocation}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Preferred Location */}
+                  <div>
+                    <label
+                      htmlFor="preferredLocation"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Preferred Location <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="preferredLocation"
+                      name="preferredLocation"
+                      placeholder="e.g. Hyderabad / Bangalore / Remote"
+                      value={formData.preferredLocation}
+                      onChange={handleInputChange}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
+                        formErrors.preferredLocation
+                          ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+                          : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
+                      }`}
+                    />
+                    {formErrors.preferredLocation && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {formErrors.preferredLocation}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Relocation */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Relocation (Yes/No)
+                    </label>
+                    <select
+                      name="relocation"
+                      value={formData.relocation}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+
+                  {/* Work Mode */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Work Mode
+                    </label>
+                    <select
+                      name="workMode"
+                      value={formData.workMode}
+                      onChange={(e) => {
+                        handleInputChange(e);
+                        setFormData((prev) => ({
+                          ...prev,
+                          workMode: e.target.value,
+                          preferredWorkMode: e.target.value,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Both">Both (Hybrid / Flexible)</option>
+                      <option value="Work From Office">Work From Office</option>
+                      <option value="Work From Home">Work From Home</option>
+                    </select>
+                  </div>
+
+                                    {/* Expected CTC */}
+                  <div>
+                    <label
+                      htmlFor="expectedCTC"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Expected CTC (LPA) <span className="text-gray-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="expectedCTC"
+                      name="expectedCTC"
+                      placeholder="e.g. 14 LPA"
+                      value={formData.expectedCTC}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Optional Employee ID */}
+                  <div>
                     <label
                       htmlFor="employeeNumber"
                       className="block text-xs font-semibold text-gray-700 mb-1"
                     >
-                      Tekisky Employee ID{" "}
-                      <span className="text-xs font-normal text-gray-400">
-                        (Optional — leave blank if not an existing employee)
-                      </span>
+                      Tekisky Employee ID (Optional)
                     </label>
                     <input
                       type="text"
@@ -1195,288 +1820,822 @@ const ConsultancyForm = () => {
                       placeholder="e.g. 1042"
                       value={formData.employeeNumber}
                       onChange={handleInputChange}
-                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* PAN Card File Upload */}
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <FaIdCard className="h-3.5 w-3.5 text-[#0092d5]" />
+                        <span>Attach PAN Card Document (Optional)</span>
+                      </span>
+                      <span className="text-[11px] text-gray-400 font-normal">
+                        PDF, DOC, DOCX, JPG, PNG up to 5MB
+                      </span>
+                    </label>
+
+                    <div
+                      onClick={() => panFileInputRef.current?.click()}
+                      className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-all ${
+                        panCardError
+                          ? "border-red-400 bg-red-50/20"
+                          : panCardFile
+                          ? "border-emerald-400 bg-emerald-50/30"
+                          : "border-gray-300 hover:border-[#0092d5] hover:bg-blue-50/20"
+                      }`}
+                    >
+                      <input
+                        ref={panFileInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                        onChange={handlePanFileChange}
+                        className="hidden"
+                      />
+
+                      {panCardFile ? (
+                        <div className="flex items-center justify-between px-2">
+                          <div className="flex items-center gap-2 text-left">
+                            <FaCheckCircle className="h-5 w-5 text-emerald-500 shrink-0" />
+                            <div>
+                              <p className="text-xs font-bold text-gray-800">
+                                {panCardFile.name}
+                              </p>
+                              <p className="text-[11px] text-gray-500">
+                                {(panCardFile.size / (1024 * 1024)).toFixed(2)} MB · Attached for verification
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPanCardFile(null);
+                              if (panFileInputRef.current) panFileInputRef.current.value = "";
+                            }}
+                            className="text-xs font-semibold text-rose-500 hover:text-rose-700 p-1"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2 py-1 text-gray-500">
+                          <FaFileUpload className="h-4 w-4 text-[#0092d5]" />
+                          <span className="text-xs font-semibold text-gray-700">
+                            Click here to attach candidate PAN card document
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {panCardError && (
+                      <p className="mt-1 text-xs text-red-500">{panCardError}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 2: EMPLOYMENT DETAILS */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      2
+                    </span>
+                    <span>Employment Details</span>
+                  </div>
+                  <span className="text-[11px] font-normal text-gray-400">
+                    Experience & Mandate Awareness
+                  </span>
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Current / Last Employer Name */}
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="currentEmployerName"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Current / Last Employer Name
+                    </label>
+                    <input
+                      type="text"
+                      id="currentEmployerName"
+                      name="currentEmployerName"
+                      placeholder="e.g. Firstsource Solutions / Infosys / TCS"
+                      value={formData.currentEmployerName}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* FTE / Contract with Current/Last Employer */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Role FTE / Contract
+                    </label>
+                    <select
+                      name="employmentType"
+                      value={formData.employmentType}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="FTE">FTE (Full Time Employee)</option>
+                      <option value="Contract">Contract</option>
+                    </select>
+                  </div>
+
+                  {/* Employment From Date */}
+                  <div>
+                    <label
+                      htmlFor="employmentFromDate"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Employment From Date
+                    </label>
+                    <input
+                      type="text"
+                      id="employmentFromDate"
+                      name="employmentFromDate"
+                      placeholder="e.g. Sep 2021"
+                      value={formData.employmentFromDate}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Employment To Date */}
+                  <div>
+                    <label
+                      htmlFor="employmentToDate"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Employment To Date
+                    </label>
+                    <input
+                      type="text"
+                      id="employmentToDate"
+                      name="employmentToDate"
+                      placeholder="e.g. Present / Nov 2024"
+                      value={formData.employmentToDate}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Overseas Experience If Any */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Overseas Experience (Yes/No)
+                    </label>
+                    <select
+                      name="overseasExperience"
+                      value={formData.overseasExperience}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+
+                  {/* Last Working Day / Serving Notice Period */}
+                  <div>
+                    <label
+                      htmlFor="lastWorkingDay"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Last Working Day / Serving Notice
+                    </label>
+                    <input
+                      type="text"
+                      id="lastWorkingDay"
+                      name="lastWorkingDay"
+                      placeholder="e.g. 15 Dec 2024 or Serving Notice"
+                      value={formData.lastWorkingDay}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Notice Period */}
+                  <div>
+                    <label
+                      htmlFor="noticePeriod"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Notice Period
+                    </label>
+                    <select
+                      id="noticePeriod"
+                      name="noticePeriod"
+                      value={formData.noticePeriod}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Immediate / Serving Notice">
+                        Immediate / Serving Notice
+                      </option>
+                      <option value="15 Days">15 Days</option>
+                      <option value="30 Days">30 Days</option>
+                      <option value="60 Days">60 Days</option>
+                      <option value="90 Days">90 Days</option>
+                    </select>
+                  </div>
+
+                  {/* Bench / Market Profile */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Bench / Market Profile
+                    </label>
+                    <select
+                      name="benchOrMarketProfile"
+                      value={formData.benchOrMarketProfile}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Market Profile">Market Profile</option>
+                      <option value="Bench Profile">Bench Profile</option>
+                    </select>
+                  </div>
+
+                  {/* Awareness about Contract Role */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Contract Role Awareness (Yes/No)
+                    </label>
+                    <select
+                      name="contractRoleAwareness"
+                      value={formData.contractRoleAwareness}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+
+                  {/* Holding any other offers */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Holding Other Offers (Yes/No)
+                    </label>
+                    <select
+                      name="holdingOtherOffers"
+                      value={formData.holdingOtherOffers}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+
+                  {/* Shift Availability */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Shifts Availability (Yes/No)
+                    </label>
+                    <select
+                      name="shiftAvailability"
+                      value={formData.shiftAvailability}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+
+                  {/* Reason for Change */}
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label
+                      htmlFor="reasonForChange"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Reason for Change
+                    </label>
+                    <input
+                      type="text"
+                      id="reasonForChange"
+                      name="reasonForChange"
+                      placeholder="e.g. Career progression / Looking for high-impact technical growth"
+                      value={formData.reasonForChange}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+                  {/* Current CTC */}
+                  <div>
+                    <label
+                      htmlFor="currentCTC"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      Current CTC (LPA) <span className="text-gray-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="currentCTC"
+                      name="currentCTC"
+                      placeholder="e.g. 10 LPA"
+                      value={formData.currentCTC}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    />
+                  </div>
+
+
+
+                  {/* LinkedIn Profile */}
+                  <div>
+                    <label
+                      htmlFor="linkedIn"
+                      className="block text-xs font-semibold text-gray-700 mb-1"
+                    >
+                      LinkedIn Profile URL <span className="text-gray-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="url"
+                      id="linkedIn"
+                      name="linkedIn"
+                      placeholder="https://linkedin.com/in/..."
+                      value={formData.linkedIn}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Conditional Path 1: EXPERIENCED PROFESSIONAL FIELDS */}
-              {candidateCategory === "Experienced" && (
-                <div>
-                  <h3 className="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-[#0092d5]">
-                      2
+              {/* SECTION 3: SKILLS ASSESSMENT */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-gray-200/80 gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      3
                     </span>
-                    Professional Expertise & Experience
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Primary Skill / Role */}
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="primarySkill"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Primary Technical Skill / Role{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="primarySkill"
-                        name="primarySkill"
-                        placeholder="e.g. SAP CPI / BTP, SAP FICO, React & Node.js, Power BI"
-                        value={formData.primarySkill}
-                        onChange={handleInputChange}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
-                          formErrors.primarySkill
-                            ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                            : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
-                        }`}
-                      />
-                      {formErrors.primarySkill && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {formErrors.primarySkill}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Total Experience */}
                     <div>
-                      <label
-                        htmlFor="totalExperience"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Total IT Experience (Years){" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="totalExperience"
-                        name="totalExperience"
-                        placeholder="e.g. 6.5"
-                        value={formData.totalExperience}
-                        onChange={handleInputChange}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
-                          formErrors.totalExperience
-                            ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                            : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
-                        }`}
-                      />
-                      {formErrors.totalExperience && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {formErrors.totalExperience}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Relevant Experience */}
-                    <div>
-                      <label
-                        htmlFor="relevantExperience"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Relevant Experience in Primary Skill{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="relevantExperience"
-                        name="relevantExperience"
-                        placeholder="e.g. 4.5"
-                        value={formData.relevantExperience}
-                        onChange={handleInputChange}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
-                          formErrors.relevantExperience
-                            ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                            : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
-                        }`}
-                      />
-                      {formErrors.relevantExperience && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {formErrors.relevantExperience}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Current Location */}
-                    <div>
-                      <label
-                        htmlFor="currentLocation"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Current Location <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="currentLocation"
-                        name="currentLocation"
-                        placeholder="e.g. Pune, Hyderabad, Bangalore"
-                        value={formData.currentLocation}
-                        onChange={handleInputChange}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
-                          formErrors.currentLocation
-                            ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                            : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
-                        }`}
-                      />
-                      {formErrors.currentLocation && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {formErrors.currentLocation}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Preferred Location */}
-                    <div>
-                      <label
-                        htmlFor="preferredLocation"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Preferred Location <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="preferredLocation"
-                        name="preferredLocation"
-                        placeholder="e.g. Pune, Remote, Pan-India"
-                        value={formData.preferredLocation}
-                        onChange={handleInputChange}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 ${
-                          formErrors.preferredLocation
-                            ? "border-red-400 focus:border-red-500 focus:ring-red-500"
-                            : "border-gray-300 focus:border-[#0092d5] focus:ring-[#0092d5]"
-                        }`}
-                      />
-                      {formErrors.preferredLocation && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {formErrors.preferredLocation}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Preferred Work Mode */}
-                    <div>
-                      <label
-                        htmlFor="preferredWorkMode"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Preferred Work Mode <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="preferredWorkMode"
-                        name="preferredWorkMode"
-                        value={formData.preferredWorkMode}
-                        onChange={handleInputChange}
-                        className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
-                      >
-                        <option value="Hybrid">Hybrid</option>
-                        <option value="Remote">Remote</option>
-                        <option value="On-site">On-site</option>
-                      </select>
-                    </div>
-
-                    {/* Notice Period */}
-                    <div>
-                      <label
-                        htmlFor="noticePeriod"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Notice Period <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="noticePeriod"
-                        name="noticePeriod"
-                        value={formData.noticePeriod}
-                        onChange={handleInputChange}
-                        className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
-                      >
-                        <option value="Immediate / Serving Notice">
-                          Immediate / Serving Notice
-                        </option>
-                        <option value="15 Days">15 Days</option>
-                        <option value="30 Days">30 Days</option>
-                        <option value="60 Days">60 Days</option>
-                        <option value="90 Days">90 Days</option>
-                      </select>
-                    </div>
-
-                    {/* Optional: Current CTC */}
-                    <div>
-                      <label
-                        htmlFor="currentCTC"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Current CTC (LPA){" "}
-                        <span className="text-xs font-normal text-gray-400">
-                          (Optional)
-                        </span>
-                      </label>
-                      <input
-                        type="text"
-                        id="currentCTC"
-                        name="currentCTC"
-                        placeholder="e.g. 12 LPA"
-                        value={formData.currentCTC}
-                        onChange={handleInputChange}
-                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
-                      />
-                    </div>
-
-                    {/* Optional: Expected CTC */}
-                    <div>
-                      <label
-                        htmlFor="expectedCTC"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        Expected CTC (LPA){" "}
-                        <span className="text-xs font-normal text-gray-400">
-                          (Optional)
-                        </span>
-                      </label>
-                      <input
-                        type="text"
-                        id="expectedCTC"
-                        name="expectedCTC"
-                        placeholder="e.g. 16 LPA"
-                        value={formData.expectedCTC}
-                        onChange={handleInputChange}
-                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
-                      />
-                    </div>
-
-                    {/* Optional: LinkedIn */}
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="linkedIn"
-                        className="block text-xs font-semibold text-gray-700 mb-1"
-                      >
-                        LinkedIn Profile URL{" "}
-                        <span className="text-xs font-normal text-gray-400">
-                          (Optional)
-                        </span>
-                      </label>
-                      <input
-                        type="url"
-                        id="linkedIn"
-                        name="linkedIn"
-                        placeholder="https://linkedin.com/in/yourprofile"
-                        value={formData.linkedIn}
-                        onChange={handleInputChange}
-                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
-                      />
+                      <h3 className="text-base font-bold text-gray-900">
+                        Technical Skills Assessment
+                      </h3>
+                      <p className="text-[11px] text-gray-500">
+                        Top 3 primary technical skills evaluation (Rating Scale: 1-Poor to 5-Excellent)
+                      </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleAddSkill}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#0092d5] hover:bg-blue-100 transition self-start sm:self-auto"
+                  >
+                    <FaPlus className="h-2.5 w-2.5" />
+                    <span>Add Skill Row</span>
+                  </button>
                 </div>
-              )}
 
-              {/* Section 3: RESUME UPLOAD */}
-              <div>
-                <h3 className="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-[#0092d5]">
-                    3
+                {/* Responsive Skills Table */}
+                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/80 font-bold uppercase tracking-wider text-gray-600 text-[11px]">
+                        <th className="px-3 py-2.5">Top Skills (Relevant / Others)</th>
+                        <th className="px-3 py-2.5">No. of Projects Handled</th>
+                        <th className="px-3 py-2.5">Relevant Experience (Yrs)</th>
+                        <th className="px-3 py-2.5">Candidate Rating</th>
+                        {(isAuthorizedStaff || recruiterMode) && (
+                          <th className="px-3 py-2.5 text-purple-700 bg-purple-50/50">
+                            Recruiter Rating
+                          </th>
+                        )}
+                        <th className="px-2 py-2.5 text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {skillsAssessment.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-blue-50/10">
+                          {/* Skill Name */}
+                          <td className="px-3 py-2">
+                            <input
+                              type="text"
+                              value={row.skillName}
+                              onChange={(e) =>
+                                handleSkillChange(idx, "skillName", e.target.value)
+                              }
+                              placeholder={`#${idx + 1} Skill (e.g. Node / React / SAP)`}
+                              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                            />
+                          </td>
+
+                          {/* Projects Handled */}
+                          <td className="px-3 py-2">
+                            <input
+                              type="text"
+                              value={row.projectsHandled}
+                              onChange={(e) =>
+                                handleSkillChange(idx, "projectsHandled", e.target.value)
+                              }
+                              placeholder="e.g. 3"
+                              className="w-24 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                            />
+                          </td>
+
+                          {/* Relevant Exp */}
+                          <td className="px-3 py-2">
+                            <input
+                              type="text"
+                              value={row.relevantExperience}
+                              onChange={(e) =>
+                                handleSkillChange(idx, "relevantExperience", e.target.value)
+                              }
+                              placeholder="e.g. 4.0"
+                              className="w-24 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                            />
+                          </td>
+
+                          {/* Candidate Rating 1-5 */}
+                          <td className="px-3 py-2">
+                            <select
+                              value={row.candidateRating || ""}
+                              onChange={(e) =>
+                                handleSkillChange(
+                                  idx,
+                                  "candidateRating",
+                                  e.target.value ? parseInt(e.target.value) : ""
+                                )
+                              }
+                              className="rounded-lg border border-gray-300 px-2 py-1.5 text-xs text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none"
+                            >
+                              <option value="">Select Rating</option>
+                              {[1, 2, 3, 4, 5].map((num) => (
+                                <option key={num} value={num}>
+                                  {num} - {num === 1 ? "Poor" : num === 3 ? "Average" : num === 5 ? "Excellent" : "Good"}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+
+                          {/* Recruiter Rating 1-5 (Staff Only) */}
+                          {(isAuthorizedStaff || recruiterMode) && (
+                            <td className="px-3 py-2 bg-purple-50/30">
+                              <select
+                                value={row.recruiterRating || ""}
+                                onChange={(e) =>
+                                  handleSkillChange(
+                                    idx,
+                                    "recruiterRating",
+                                    e.target.value ? parseInt(e.target.value) : ""
+                                  )
+                                }
+                                className="rounded-lg border border-purple-300 px-2 py-1.5 text-xs text-purple-900 bg-white focus:border-purple-500 focus:outline-none"
+                              >
+                                <option value="">Select (1-5)</option>
+                                {[1, 2, 3, 4, 5].map((num) => (
+                                  <option key={num} value={num}>
+                                    {num} Star{num > 1 ? "s" : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          )}
+
+                          {/* Delete row */}
+                          <td className="px-2 py-2 text-center">
+                            {skillsAssessment.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSkill(idx)}
+                                className="text-gray-400 hover:text-rose-500 p-1 transition"
+                                title="Remove skill row"
+                              >
+                                <FaTrash className="h-3 w-3" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* SECTION 4: DELOITTE DETAILS (CONDITIONAL) */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      4
+                    </span>
+                    <span>Deloitte Engagement Details</span>
+                  </div>
+                  <span className="text-[11px] font-normal text-gray-400">
+                    Previous Association Check
                   </span>
-                  Upload Your Resume
+                </h3>
+
+                <div className="space-y-4">
+                  {/* Trigger Question */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-800 mb-2">
+                      Earlier Worked with Deloitte? (Yes/No)
+                    </label>
+                    <div className="flex items-center gap-6">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-gray-700">
+                        <input
+                          type="radio"
+                          name="earlierWorkedWithDeloitte"
+                          value="Yes"
+                          checked={formData.earlierWorkedWithDeloitte === "Yes"}
+                          onChange={handleInputChange}
+                          className="h-4 w-4 text-[#0092d5] focus:ring-[#0092d5]"
+                        />
+                        <span>Yes, I previously worked with Deloitte</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-gray-700">
+                        <input
+                          type="radio"
+                          name="earlierWorkedWithDeloitte"
+                          value="No"
+                          checked={formData.earlierWorkedWithDeloitte === "No"}
+                          onChange={handleInputChange}
+                          className="h-4 w-4 text-[#0092d5] focus:ring-[#0092d5]"
+                        />
+                        <span>No, never worked with Deloitte</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Conditional Deloitte Fields */}
+                  {formData.earlierWorkedWithDeloitte === "Yes" && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3 transition-all duration-300">
+                      <p className="text-xs font-bold text-[#004f77]">
+                        Please provide details of your previous Deloitte engagement:
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Tenure From
+                          </label>
+                          <input
+                            type="text"
+                            name="deloitteTenureFrom"
+                            placeholder="e.g. Jan 2021"
+                            value={formData.deloitteTenureFrom}
+                            onChange={handleInputChange}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Tenure To
+                          </label>
+                          <input
+                            type="text"
+                            name="deloitteTenureTo"
+                            placeholder="e.g. Mar 2023"
+                            value={formData.deloitteTenureTo}
+                            onChange={handleInputChange}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Deloitte Employment Type
+                          </label>
+                          <select
+                            name="deloitteEmploymentType"
+                            value={formData.deloitteEmploymentType}
+                            onChange={handleInputChange}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                          >
+                            <option value="FTE">FTE (Full-time)</option>
+                            <option value="Contract">Contract</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Deloitte Entity
+                          </label>
+                          <input
+                            type="text"
+                            name="deloitteEntity"
+                            placeholder="e.g. Deloitte USI / Deloitte India"
+                            value={formData.deloitteEntity}
+                            onChange={handleInputChange}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 lg:col-span-4">
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Reason for Leaving Deloitte
+                          </label>
+                          <input
+                            type="text"
+                            name="reasonForLeavingDeloitte"
+                            placeholder="e.g. Contract completed / Career growth"
+                            value={formData.reasonForLeavingDeloitte}
+                            onChange={handleInputChange}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white text-gray-900 focus:border-[#0092d5] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* SECTION 5: DOCUMENTS & AVAILABILITY */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      5
+                    </span>
+                    <span>Documents & Availability</span>
+                  </div>
+                  <span className="text-[11px] font-normal text-gray-400">
+                    Offer Letter, Payslips & Availability
+                  </span>
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Offer Letter Upload (Replaces Relevant Documents text) */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <FaFileUpload className="h-3.5 w-3.5 text-[#0092d5]" />
+                        <span>Upload Offer Letter / Relieving Letter</span>
+                      </span>
+                      <span className="text-[11px] text-gray-400 font-normal">
+                        PDF/DOC/IMG up to 5MB
+                      </span>
+                    </label>
+
+                    <div
+                      onClick={() => offerLetterInputRef.current?.click()}
+                      className={`cursor-pointer rounded-xl border-2 border-dashed p-3.5 text-center transition-all ${
+                        offerLetterError
+                          ? "border-red-400 bg-red-50/20"
+                          : offerLetterFile
+                          ? "border-emerald-400 bg-emerald-50/30"
+                          : "border-gray-300 hover:border-[#0092d5] hover:bg-blue-50/20"
+                      }`}
+                    >
+                      <input
+                        ref={offerLetterInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                        onChange={handleOfferLetterFileChange}
+                        className="hidden"
+                      />
+
+                      {offerLetterFile ? (
+                        <div className="flex items-center justify-between px-2">
+                          <div className="flex items-center gap-2 text-left">
+                            <FaCheckCircle className="h-5 w-5 text-emerald-500 shrink-0" />
+                            <div>
+                              <p className="text-xs font-bold text-gray-800 truncate max-w-[200px]">
+                                {offerLetterFile.name}
+                              </p>
+                              <p className="text-[10px] text-gray-500">
+                                {(offerLetterFile.size / (1024 * 1024)).toFixed(2)} MB · Ready
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOfferLetterFile(null);
+                              if (offerLetterInputRef.current) offerLetterInputRef.current.value = "";
+                            }}
+                            className="text-xs font-semibold text-rose-500 hover:text-rose-700"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2 py-1 text-gray-500">
+                          <FaFileUpload className="h-4 w-4 text-[#0092d5]" />
+                          <span className="text-xs font-semibold text-gray-700">
+                            Click to attach Offer Letter
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {offerLetterError && (
+                      <p className="mt-1 text-xs text-red-500">{offerLetterError}</p>
+                    )}
+                  </div>
+
+                  {/* Long Leave Plan */}
+                  <div>
+                    <label
+                      htmlFor="longLeavePlan"
+                      className="block text-xs font-semibold text-gray-700 mb-1.5"
+                    >
+                      Any Plan for Long Leave in Next 6 Months?
+                    </label>
+                    <select
+                      id="longLeavePlan"
+                      name="longLeavePlan"
+                      value={formData.longLeavePlan}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 bg-white focus:border-[#0092d5] focus:outline-none focus:ring-1 focus:ring-[#0092d5]"
+                    >
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+
+                  {/* Last 3 Months Salary Slip Upload (Replaces Other Inputs / Comments) */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <FaFileUpload className="h-3.5 w-3.5 text-[#0092d5]" />
+                        <span>Upload Last 3 Months Salary Slips</span>
+                      </span>
+                      <span className="text-[11px] text-gray-400 font-normal">
+                        PDF, DOC, DOCX, JPG, PNG up to 5MB
+                      </span>
+                    </label>
+
+                    <div
+                      onClick={() => salarySlipInputRef.current?.click()}
+                      className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-all ${
+                        salarySlipError
+                          ? "border-red-400 bg-red-50/20"
+                          : salarySlipFile
+                          ? "border-emerald-400 bg-emerald-50/30"
+                          : "border-gray-300 hover:border-[#0092d5] hover:bg-blue-50/20"
+                      }`}
+                    >
+                      <input
+                        ref={salarySlipInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                        onChange={handleSalarySlipFileChange}
+                        className="hidden"
+                      />
+
+                      {salarySlipFile ? (
+                        <div className="flex items-center justify-between px-2">
+                          <div className="flex items-center gap-2 text-left">
+                            <FaCheckCircle className="h-5 w-5 text-emerald-500 shrink-0" />
+                            <div>
+                              <p className="text-xs font-bold text-gray-800">
+                                {salarySlipFile.name}
+                              </p>
+                              <p className="text-[11px] text-gray-500">
+                                {(salarySlipFile.size / (1024 * 1024)).toFixed(2)} MB · Ready for verification
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSalarySlipFile(null);
+                              if (salarySlipInputRef.current) salarySlipInputRef.current.value = "";
+                            }}
+                            className="text-xs font-semibold text-rose-500 hover:text-rose-700"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2 py-1 text-gray-500">
+                          <FaFileUpload className="h-4 w-4 text-[#0092d5]" />
+                          <span className="text-xs font-semibold text-gray-700">
+                            Click here to attach Last 3 Months Salary Slips (combined PDF or latest)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {salarySlipError && (
+                      <p className="mt-1 text-xs text-red-500">{salarySlipError}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 6: RESUME UPLOAD */}
+              <div className="rounded-2xl border border-gray-100 bg-[#fbfcfd] p-5 sm:p-6 space-y-4">
+                <h3 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs font-bold text-[#0092d5]">
+                      6
+                    </span>
+                    <span>Upload Candidate Resume</span>
+                  </div>
+                  <span className="text-[11px] font-normal text-gray-400">
+                    PDF, DOC, DOCX up to 5MB
+                  </span>
                 </h3>
 
                 <div
@@ -1523,7 +2682,7 @@ const ConsultancyForm = () => {
                     <div className="flex flex-col items-center">
                       <FaFileUpload className="h-10 w-10 text-gray-400 mb-2" />
                       <p className="text-sm font-semibold text-gray-800">
-                        Click or drag your resume file here
+                        Click or drag candidate resume file here
                       </p>
                       <p className="text-xs text-gray-400 mt-1">
                         Accepted formats: PDF, DOC, DOCX (Maximum file size: 5MB)
@@ -1538,6 +2697,97 @@ const ConsultancyForm = () => {
                   </p>
                 )}
               </div>
+
+              {/* SECTION 7: RECRUITER DETAILS (STAFF ONLY) */}
+              {(isAuthorizedStaff || recruiterMode) && (
+                <div className="rounded-2xl border border-purple-200 bg-purple-50/30 p-5 sm:p-6 space-y-4">
+                  <h3 className="text-base font-bold text-purple-900 pb-2 border-b border-purple-200 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-purple-100 text-xs font-bold text-purple-700">
+                        7
+                      </span>
+                      <span>Recruiter Details (Screening Officer Only)</span>
+                    </div>
+                    <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                      Staff Restricted
+                    </span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                      <label
+                        htmlFor="deloitteRecruiter"
+                        className="block text-xs font-semibold text-gray-700 mb-1"
+                      >
+                        Deloitte Recruiter
+                      </label>
+                      <input
+                        type="text"
+                        id="deloitteRecruiter"
+                        name="deloitteRecruiter"
+                        placeholder="e.g. Deloitte Lead Recruiter"
+                        value={formData.deloitteRecruiter}
+                        onChange={handleInputChange}
+                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 bg-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="deloitteCRM"
+                        className="block text-xs font-semibold text-gray-700 mb-1"
+                      >
+                        Deloitte CRM
+                      </label>
+                      <input
+                        type="text"
+                        id="deloitteCRM"
+                        name="deloitteCRM"
+                        placeholder="e.g. CRM Partner / Lead"
+                        value={formData.deloitteCRM}
+                        onChange={handleInputChange}
+                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 bg-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="vendorRecruiterName"
+                        className="block text-xs font-semibold text-gray-700 mb-1"
+                      >
+                        Vendor Recruiter Name
+                      </label>
+                      <input
+                        type="text"
+                        id="vendorRecruiterName"
+                        name="vendorRecruiterName"
+                        placeholder="e.g. Abdul Razzak"
+                        value={formData.vendorRecruiterName}
+                        onChange={handleInputChange}
+                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 bg-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="vendorCoordinator"
+                        className="block text-xs font-semibold text-gray-700 mb-1"
+                      >
+                        Vendor Coordinator
+                      </label>
+                      <input
+                        type="text"
+                        id="vendorCoordinator"
+                        name="vendorCoordinator"
+                        placeholder="e.g. Coordinator Name / ID"
+                        value={formData.vendorCoordinator}
+                        onChange={handleInputChange}
+                        className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 bg-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Privacy Notice & Consent Checkbox */}
               <div className="rounded-xl bg-gray-50 p-4 border border-gray-200/80">

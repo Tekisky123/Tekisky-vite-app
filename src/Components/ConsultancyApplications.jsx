@@ -18,6 +18,7 @@ import {
   FaClock,
   FaCalendarAlt,
   FaBriefcase,
+  FaIdCard,
 } from "react-icons/fa";
 import baseURL from "../Common/Api";
 
@@ -125,6 +126,18 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
     setSelectedApplicant(null);
   };
 
+  const handleSkillRatingChange = (idx, newRating) => {
+    setSelectedApplicant((prev) => {
+      const skills = Array.isArray(prev.skillsAssessment)
+        ? [...prev.skillsAssessment]
+        : [];
+      if (skills[idx]) {
+        skills[idx] = { ...skills[idx], recruiterRating: newRating };
+      }
+      return { ...prev, skillsAssessment: skills };
+    });
+  };
+
   const handleSaveChanges = async () => {
     if (!selectedApplicant) return;
 
@@ -149,6 +162,42 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
             communicationSkillRating:
               selectedApplicant.communicationSkillRating,
             technicalRoundComments: selectedApplicant.technicalRoundComments,
+            // Screening Sheet updates:
+            skillsAssessment: selectedApplicant.skillsAssessment,
+            communicationSkills: selectedApplicant.communicationSkills,
+            listeningSkills: selectedApplicant.listeningSkills,
+            deloitteRecruiter: selectedApplicant.deloitteRecruiter,
+            deloitteCRM: selectedApplicant.deloitteCRM,
+            vendorRecruiterName: selectedApplicant.vendorRecruiterName,
+            vendorCoordinator: selectedApplicant.vendorCoordinator,
+            earlierWorkedWithDeloitte: selectedApplicant.earlierWorkedWithDeloitte,
+            deloitteTenureFrom: selectedApplicant.deloitteTenureFrom,
+            deloitteTenureTo: selectedApplicant.deloitteTenureTo,
+            deloitteEmploymentType: selectedApplicant.deloitteEmploymentType,
+            deloitteEntity: selectedApplicant.deloitteEntity,
+            reasonForLeavingDeloitte: selectedApplicant.reasonForLeavingDeloitte,
+            relevantDocuments: selectedApplicant.relevantDocuments,
+            longLeavePlan: selectedApplicant.longLeavePlan,
+            otherComments: selectedApplicant.otherComments,
+            jobPostingId: selectedApplicant.jobPostingId,
+            jobSeekerId: selectedApplicant.jobSeekerId,
+            vendorName: selectedApplicant.vendorName,
+            positionApplied: selectedApplicant.positionApplied,
+            requisitionReceivedDate: selectedApplicant.requisitionReceivedDate,
+            candidateNameAsPerPan: selectedApplicant.candidateNameAsPerPan,
+            relocation: selectedApplicant.relocation,
+            workMode: selectedApplicant.workMode,
+            currentEmployerName: selectedApplicant.currentEmployerName,
+            employmentFromDate: selectedApplicant.employmentFromDate,
+            employmentToDate: selectedApplicant.employmentToDate,
+            employmentType: selectedApplicant.employmentType,
+            overseasExperience: selectedApplicant.overseasExperience,
+            lastWorkingDay: selectedApplicant.lastWorkingDay,
+            benchOrMarketProfile: selectedApplicant.benchOrMarketProfile,
+            contractRoleAwareness: selectedApplicant.contractRoleAwareness,
+            holdingOtherOffers: selectedApplicant.holdingOtherOffers,
+            reasonForChange: selectedApplicant.reasonForChange,
+            shiftAvailability: selectedApplicant.shiftAvailability,
           },
           {
             headers: {
@@ -159,7 +208,7 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
 
         Swal.fire({
           title: "Saved!",
-          text: "Applicant details have been updated.",
+          text: "Applicant details and recruiter evaluation have been updated.",
           icon: "success",
           confirmButtonText: "OK",
         });
@@ -273,27 +322,42 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
     if (!skills) return <span className="text-gray-400 text-xs italic">None</span>;
     let skillList = [];
     if (Array.isArray(skills)) {
-      skillList = skills.flatMap((s) => (typeof s === "string" ? s.split(",") : []));
+      skillList = skills.flatMap((s) =>
+        typeof s === "string" ? s.split(/[,;\n]+/) : []
+      );
     } else if (typeof skills === "string") {
-      skillList = skills.split(",");
+      if (skills.includes(",") || skills.includes(";") || skills.includes("\n")) {
+        skillList = skills.split(/[,;\n]+/);
+      } else {
+        const words = skills.split(/\s+/).filter(Boolean);
+        if (words.length > 4) {
+          skillList = [words.slice(0, 2).join(" "), words.slice(2, 4).join(" "), words.slice(4, 6).join(" ")];
+        } else {
+          skillList = [skills];
+        }
+      }
     }
     const cleanSkills = skillList.map((s) => s.trim()).filter(Boolean);
     if (cleanSkills.length === 0) {
       return <span className="text-gray-400 text-xs italic">None</span>;
     }
     return (
-      <div className="flex flex-wrap gap-1 max-w-xs">
-        {cleanSkills.slice(0, 3).map((skill, index) => (
+      <div className="flex flex-wrap items-center gap-1 max-w-[170px]">
+        {cleanSkills.slice(0, 2).map((skill, index) => (
           <span
             key={index}
-            className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#0092d5] border border-blue-100"
+            className="inline-block truncate max-w-[130px] rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#0092d5] border border-blue-100"
+            title={skill}
           >
             {skill}
           </span>
         ))}
-        {cleanSkills.length > 3 && (
-          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">
-            +{cleanSkills.length - 3}
+        {cleanSkills.length > 2 && (
+          <span
+            className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600 cursor-default"
+            title={cleanSkills.slice(2).join(", ")}
+          >
+            +{cleanSkills.length - 2}
           </span>
         )}
       </div>
@@ -438,267 +502,6 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
       )}
 
       {/* ========================================================
-          1. NEW APPLICATIONS SECTION (DISPLAYED AT THE VERY TOP)
-         ======================================================== */}
-      <div className="rounded-2xl border border-amber-200/90 bg-white p-5 sm:p-6 shadow-sm mb-6 relative overflow-hidden">
-        {/* Accent top gradient stripe */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-sky-400 to-[#0092d5]" />
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 shadow-sm">
-              <FaInbox className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-gray-900">
-                  New Applications
-                </h2>
-                <span className="rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-2.5 py-0.5">
-                  {newApplications.length} New
-                </span>
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Newly submitted candidate profiles · Sorted by submission date & time (newest first)
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchApplicants}
-              className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition flex items-center gap-1.5"
-              title="Refresh applications data"
-            >
-              <FaSyncAlt
-                className={`h-3 w-3 ${loading ? "animate-spin text-[#0092d5]" : ""}`}
-              />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Content: New Applications List or Empty Message */}
-        {newApplications.length === 0 ? (
-          <div className="py-8 px-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 mb-3 border border-emerald-100">
-              <FaCheckCircle className="h-5 w-5" />
-            </div>
-            <h3 className="text-sm font-bold text-gray-800">
-              No new applications found.
-            </h3>
-            <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">
-              All candidate applications have been reviewed or updated. Newly submitted applications will automatically appear here at the top.
-            </p>
-          </div>
-        ) : isSmallScreen ? (
-          /* Mobile Card View for New Applications */
-          <div className="mt-4 space-y-3">
-            {newApplications.map((applicant) => (
-              <div
-                key={applicant._id}
-                className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50/20 to-white p-4 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-sm">
-                      {applicant.fullName || "Unnamed Candidate"}
-                    </h4>
-                    <div className="text-[11px] text-[#0092d5] font-semibold mt-0.5 flex items-center gap-1">
-                      <FaBriefcase className="h-3 w-3" />
-                      <span>
-                        {applicant.jobTitle ||
-                          applicant.primarySkill ||
-                          "General Application"}
-                      </span>
-                    </div>
-                  </div>
-                  <span className={getStatusClassName(applicant.status)}>
-                    {applicant.status || "New"}
-                  </span>
-                </div>
-
-                <div className="text-xs text-gray-600 space-y-1 bg-white/80 rounded-lg p-2.5 border border-gray-100 mb-3">
-                  <div>
-                    <strong className="text-gray-700">Email:</strong>{" "}
-                    {applicant.email || "—"}
-                  </div>
-                  <div>
-                    <strong className="text-gray-700">Mobile:</strong>{" "}
-                    {applicant.mobileNumber || "—"}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] text-gray-500 pt-1 border-t border-gray-100 mt-1">
-                    <FaClock className="h-3 w-3 text-amber-500" />
-                    <span>Submitted: {formatSubmissionDate(applicant)}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-gray-100 gap-2">
-                  {applicant.resumeUrl ? (
-                    <a
-                      href={applicant.resumeUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
-                      title="View / Download S3 Resume"
-                    >
-                      <FaFileDownload className="h-3 w-3 text-emerald-600" />
-                      <span>Resume</span>
-                    </a>
-                  ) : (
-                    <span className="text-xs text-gray-400 italic">No Resume</span>
-                  )}
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => handleViewMore(applicant)}
-                      className="rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1"
-                    >
-                      <FaFolderOpen className="h-3 w-3" /> Details
-                    </button>
-                    <button
-                      onClick={() => handleNavigate(applicant._id)}
-                      className="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0092d5] p-2 text-xs transition"
-                      title="Assessment"
-                    >
-                      <FaTasks className="h-3 w-3" />
-                    </button>
-                    <button
-                      onClick={() => handleShare(applicant._id)}
-                      className="rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 p-2 text-xs transition"
-                      title="Share"
-                    >
-                      <FaShareAlt className="h-3 w-3" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteApplicant(applicant._id)}
-                      className="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 text-xs transition"
-                      title="Delete"
-                    >
-                      <FaTrash className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          /* Desktop Table View for New Applications */
-          <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200/90 bg-white">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-gray-200 bg-amber-50/40 text-[11px] font-bold uppercase tracking-wider text-gray-600">
-                  <th className="px-4 py-3">Candidate</th>
-                  <th className="px-4 py-3">Contact Info</th>
-                  <th className="px-4 py-3">Applied Position</th>
-                  <th className="px-4 py-3">Submission Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Resume</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-xs sm:text-sm">
-                {newApplications.map((applicant) => (
-                  <tr
-                    key={applicant._id}
-                    className="hover:bg-amber-50/20 transition-colors duration-150"
-                  >
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-gray-900">
-                        {applicant.fullName || "Unnamed Candidate"}
-                      </div>
-                      <div className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
-                        <span className="text-[#0092d5] font-medium">
-                          {applicant.candidateCategory || "Experienced"}
-                        </span>
-                        {applicant.referredBy && (
-                          <span>· Ref: {applicant.referredBy}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-gray-700">
-                      <div>{applicant.email || "—"}</div>
-                      <div className="text-gray-400 text-[11px]">
-                        {applicant.mobileNumber || "—"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-semibold text-gray-800">
-                      <div className="flex items-center gap-1.5">
-                        <FaBriefcase className="h-3 w-3 text-[#0092d5]" />
-                        <span>
-                          {applicant.jobTitle ||
-                            applicant.primarySkill ||
-                            "General Application"}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-700">
-                      <div className="flex items-center gap-1.5 font-medium">
-                        <FaClock className="h-3 w-3 text-amber-500" />
-                        <span>{formatSubmissionDate(applicant)}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className={getStatusClassName(applicant.status)}>
-                        {applicant.status || "New"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      {applicant.resumeUrl ? (
-                        <a
-                          href={applicant.resumeUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
-                          title="View / Download Resume (AWS S3)"
-                        >
-                          <FaFileDownload className="h-3 w-3 text-emerald-600" />
-                          <span>Resume</span>
-                        </a>
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">None</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleViewMore(applicant)}
-                          className="rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 transition"
-                          title="View Application Details"
-                        >
-                          <FaFolderOpen className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleNavigate(applicant._id)}
-                          className="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0092d5] p-2 transition"
-                          title="Assign Assessment"
-                        >
-                          <FaTasks className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleShare(applicant._id)}
-                          className="rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 p-2 transition"
-                          title="Share Link"
-                        >
-                          <FaShareAlt className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteApplicant(applicant._id)}
-                          className="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 transition"
-                          title="Delete Applicant"
-                        >
-                          <FaTrash className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* ========================================================
           2. GENERAL APPLICATIONS ARCHIVE & FILTER CONTROLS
          ======================================================== */}
       <div className="rounded-2xl border border-gray-200/90 bg-white p-5 sm:p-6 shadow-sm mb-6">
@@ -717,6 +520,18 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
                   : `Showing ${filteredApplicants.length} of ${applicants.length} total applications across all statuses`}
               </p>
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchApplicants}
+              className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition flex items-center gap-1.5"
+              title="Refresh applications data"
+            >
+              <FaSyncAlt
+                className={`h-3 w-3 ${loading ? "animate-spin text-[#0092d5]" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
           </div>
         </div>
 
@@ -1004,19 +819,19 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
       ) : (
         /* Desktop Table View */
         <div className="rounded-2xl border border-gray-200/90 bg-white shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto min-h-[300px]">
+            <table className="w-full text-left border-collapse table-auto">
               <thead>
-                <tr className="border-b border-gray-200 bg-gray-50/70 text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                  <th className="px-4 py-3.5">Candidate Details</th>
-                  <th className="px-4 py-3.5">Contact Info</th>
-                  <th className="px-4 py-3.5">Applied Position</th>
-                  <th className="px-4 py-3.5">Submission Date</th>
-                  <th className="px-4 py-3.5">Experience</th>
-                  <th className="px-4 py-3.5">Skills</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Resume</th>
-                  <th className="px-4 py-3.5 text-right">Actions</th>
+                <tr className="border-b border-gray-200 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-3 text-left">Candidate Details</th>
+                  <th className="px-4 py-3 text-left">Contact Info</th>
+                  <th className="px-4 py-3 text-left">Applied Position</th>
+                  <th className="px-4 py-3 text-left">Submission Date</th>
+                  <th className="px-4 py-3 text-center">Experience</th>
+                  <th className="px-4 py-3 text-left">Skills</th>
+                  <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-center">Resume</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-xs sm:text-sm">
@@ -1025,61 +840,76 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
                     key={applicant._id}
                     className="hover:bg-blue-50/20 transition-colors duration-150"
                   >
-                    <td className="px-4 py-4">
-                      <div className="font-bold text-gray-900">
+                    <td className="px-4 py-3 min-w-[170px] max-w-[210px]">
+                      <div className="font-bold text-gray-900 truncate" title={applicant.fullName}>
                         {applicant.fullName || "Unnamed Candidate"}
                       </div>
-                      <div className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
-                        <span className="text-[#0092d5] font-medium">
-                          {applicant.candidateCategory || "Experienced"}
+                      <div className="text-[11px] text-gray-500 flex items-center gap-1.5 mt-0.5">
+                        <span className="font-semibold text-[#0092d5] bg-blue-50 px-1.5 py-0.2 rounded border border-blue-100 text-[10px]">
+                          {applicant.applicationId || (applicant.candidateCategory || "Experienced")}
                         </span>
                         {applicant.referredBy && (
-                          <span>· Ref: {applicant.referredBy}</span>
+                          <span className="truncate text-gray-400 text-[10px]" title={applicant.referredBy}>
+                            · Ref: {applicant.referredBy}
+                          </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-xs text-gray-700">
-                      <div>{applicant.email || "—"}</div>
-                      <div className="text-gray-400 text-[11px]">
+                    <td className="px-4 py-3 text-xs text-gray-700 min-w-[160px] max-w-[190px]">
+                      <div className="truncate text-gray-800 font-medium" title={applicant.email}>
+                        {applicant.email || "—"}
+                      </div>
+                      <div className="text-gray-400 text-[11px] font-mono mt-0.5">
                         {applicant.mobileNumber || "—"}
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-xs font-semibold text-gray-800">
-                      <div className="flex items-center gap-1.5">
-                        <FaBriefcase className="h-3 w-3 text-[#0092d5]" />
-                        <span>
-                          {applicant.jobTitle ||
+                    <td className="px-4 py-3 text-xs font-semibold text-gray-800 min-w-[150px] max-w-[180px]">
+                      <div className="flex items-center gap-1.5 max-w-[180px]">
+                        <FaBriefcase className="h-3 w-3 text-[#0092d5] shrink-0" />
+                        <span
+                          className="truncate block"
+                          title={
+                            applicant.positionApplied ||
+                            applicant.jobTitle ||
+                            applicant.primarySkill ||
+                            "General Application"
+                          }
+                        >
+                          {applicant.positionApplied ||
+                            applicant.jobTitle ||
                             applicant.primarySkill ||
                             "General Application"}
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 font-medium">
+                    <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600 font-medium">
                       <div className="flex items-center gap-1.5">
-                        <FaCalendarAlt className="h-3 w-3 text-gray-400" />
+                        <FaCalendarAlt className="h-3 w-3 text-gray-400 shrink-0" />
                         <span>{formatSubmissionDate(applicant)}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-xs text-gray-700 font-medium whitespace-nowrap">
-                      {applicant.yearsOfExperience
-                        ? `${applicant.yearsOfExperience} yrs`
-                        : applicant.workStatus || "Fresher"}
+                    <td className="px-4 py-3 text-xs text-gray-700 font-semibold whitespace-nowrap text-center">
+                      <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md text-[11px]">
+                        {applicant.yearsOfExperience
+                          ? `${applicant.yearsOfExperience} yrs`
+                          : applicant.workStatus || "Fresher"}
+                      </span>
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-3 min-w-[150px] max-w-[180px]">
                       {renderSkills(applicant.skills)}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap text-center">
                       <span className={getStatusClassName(applicant.status)}>
                         {applicant.status || "New"}
                       </span>
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap text-center">
                       {applicant.resumeUrl ? (
                         <a
                           href={applicant.resumeUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-xs"
                           title="View / Download Resume (AWS S3)"
                         >
                           <FaFileDownload className="h-3 w-3 text-emerald-600" />
@@ -1089,32 +919,32 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
                         <span className="text-xs text-gray-400 italic">None</span>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => handleViewMore(applicant)}
-                          className="rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 transition"
+                          className="rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 p-1.5 transition"
                           title="View Application Details"
                         >
                           <FaFolderOpen className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => handleNavigate(applicant._id)}
-                          className="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0092d5] p-2 transition"
+                          className="rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0092d5] p-1.5 transition"
                           title="Assign Assessment"
                         >
                           <FaTasks className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => handleShare(applicant._id)}
-                          className="rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 p-2 transition"
+                          className="rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 p-1.5 transition"
                           title="Share Link"
                         >
                           <FaShareAlt className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteApplicant(applicant._id)}
-                          className="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 transition"
+                          className="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 transition"
                           title="Delete Applicant"
                         >
                           <FaTrash className="h-3.5 w-3.5" />
@@ -1213,137 +1043,344 @@ const ConsultancyApplications = ({ onCountsUpdate }) => {
                       </button>
                     </div>
 
-                    <div className="space-y-3">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <tbody className="bg-white divide-y text-start divide-gray-100 text-xs sm:text-sm">
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Candidate Name:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.fullName}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Email Address:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.email}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Mobile Number:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.mobileNumber}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Candidate Category:</td>
-                            <td className="py-2.5 font-semibold text-[#0092d5]">
-                              {selectedApplicant.candidateCategory || "Experienced"}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Applied Position:</td>
-                            <td className="py-2.5 font-semibold text-gray-900">
-                              {selectedApplicant.jobTitle ||
-                                selectedApplicant.primarySkill ||
-                                "General Application"}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Submission Date:</td>
-                            <td className="py-2.5 text-gray-600">
-                              {formatSubmissionDate(selectedApplicant)}
-                            </td>
-                          </tr>
-                          {selectedApplicant.primarySkill && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Primary Skill:</td>
-                              <td className="py-2.5 text-gray-600">{selectedApplicant.primarySkill}</td>
-                            </tr>
-                          )}
-                          {selectedApplicant.relevantExperience && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Relevant Experience:</td>
-                              <td className="py-2.5 text-gray-600">{selectedApplicant.relevantExperience} years</td>
-                            </tr>
-                          )}
-                          {selectedApplicant.currentLocation && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Locations:</td>
-                              <td className="py-2.5 text-gray-600">
-                                {selectedApplicant.currentLocation} / {selectedApplicant.preferredLocation} ({selectedApplicant.preferredWorkMode})
-                              </td>
-                            </tr>
-                          )}
-                          {selectedApplicant.noticePeriod && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Notice Period:</td>
-                              <td className="py-2.5 text-gray-600">{selectedApplicant.noticePeriod}</td>
-                            </tr>
-                          )}
-                          {selectedApplicant.highestQualification && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Highest Qualification:</td>
-                              <td className="py-2.5 text-gray-600">
-                                {selectedApplicant.highestQualification} ({selectedApplicant.graduationYear})
-                              </td>
-                            </tr>
-                          )}
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Employee Id:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.employeeNumber || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Tenth %:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.tenthPercentage || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Twelfth %:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.twelthPercentage || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Twelfth College:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.twelthCollegeName || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Degree Name:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.degreeName || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Degree %:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.degreePercentage || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Degree College:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.degreeCollegeName || "N/A"}</td>
-                          </tr>
-                          <tr>
-                            <td className="py-2.5 font-bold text-gray-800">Year Of Passing:</td>
-                            <td className="py-2.5 text-gray-600">{selectedApplicant.yearOfPassing || "N/A"}</td>
-                          </tr>
-                          {selectedApplicant.mockInterviewDate && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Mock Interview Date:</td>
-                              <td className="py-2.5 text-gray-600">{selectedApplicant.mockInterviewDate}</td>
-                            </tr>
-                          )}
-                          {selectedApplicant.mockInterviewTime && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Mock Interview Time:</td>
-                              <td className="py-2.5 text-gray-600">{selectedApplicant.mockInterviewTime}</td>
-                            </tr>
-                          )}
-                          {selectedApplicant.resumeUrl && (
-                            <tr>
-                              <td className="py-2.5 font-bold text-gray-800">Resume Document:</td>
-                              <td className="py-2.5">
-                                <a
-                                  href={selectedApplicant.resumeUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
-                                >
-                                  <FaFileDownload className="h-3 w-3 text-emerald-600" />
-                                  <span>View / Download Resume (AWS S3)</span>
-                                </a>
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
+                    <div className="space-y-4">
+                      {/* Document Download Buttons */}
+                      <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-gray-100">
+                        {selectedApplicant.resumeUrl && (
+                          <a
+                            href={selectedApplicant.resumeUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
+                          >
+                            <FaFileDownload className="h-3 w-3 text-emerald-600" />
+                            <span>Candidate Resume (S3)</span>
+                          </a>
+                        )}
+
+                        {selectedApplicant.panCardUrl && (
+                          <a
+                            href={selectedApplicant.panCardUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#0092d5] hover:bg-blue-100 transition shadow-sm"
+                          >
+                            <FaIdCard className="h-3 w-3 text-[#0092d5]" />
+                            <span>PAN Card Document (S3)</span>
+                          </a>
+                        )}
+                      </div>
+
+                      {/* 1. Job & Candidate Details */}
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0092d5] mb-2">
+                          1. Job & Candidate Details
+                        </h4>
+                        <div className="rounded-xl border border-gray-200 overflow-hidden">
+                          <table className="min-w-full divide-y divide-gray-100 text-xs">
+                            <tbody className="bg-white divide-y divide-gray-100">
+                              <tr className="bg-blue-50/60">
+                                <td className="px-3 py-2 font-bold text-[#0092d5] w-1/3">Application ID:</td>
+                                <td className="px-3 py-2 font-mono font-bold text-gray-900">{selectedApplicant.applicationId || selectedApplicant._id}</td>
+                              </tr>
+                              {selectedApplicant.jobPostingId && (
+                                <tr className="bg-gray-50/70">
+                                  <td className="px-3 py-2 font-bold text-gray-700">Job Posting ID:</td>
+                                  <td className="px-3 py-2 font-mono text-gray-900">{selectedApplicant.jobPostingId}</td>
+                                </tr>
+                              )}
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Job Seeker ID:</td>
+                                <td className="px-3 py-2 font-mono text-gray-900">{selectedApplicant.jobSeekerId || "N/A"}</td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Vendor Name:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.vendorName || "Tekisky Pvt Ltd"}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Position Applied:</td>
+                                <td className="px-3 py-2 font-semibold text-gray-900">
+                                  {selectedApplicant.positionApplied || selectedApplicant.jobTitle || selectedApplicant.primarySkill || "General Application"}
+                                </td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Requisition Date:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.requisitionReceivedDate || "N/A"}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Candidate Name:</td>
+                                <td className="px-3 py-2 font-bold text-gray-900">{selectedApplicant.fullName}</td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Name as per PAN:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.candidateNameAsPerPan || selectedApplicant.fullName}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Email Address:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.email}</td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Mobile Number:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.mobileNumber}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Current / Preferred Location:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  {selectedApplicant.currentLocation || "N/A"} / {selectedApplicant.preferredLocation || "N/A"}
+                                </td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Relocation / Work Mode:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  Relocation: {selectedApplicant.relocation || "Yes"} · Work Mode: {selectedApplicant.workMode || selectedApplicant.preferredWorkMode || "Both"}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Experience (Total / Relevant):</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  Total: {selectedApplicant.yearsOfExperience || selectedApplicant.totalExperience || "0"} yrs · Relevant: {selectedApplicant.relevantExperience || "0"} yrs
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* 2. Employment Details */}
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0092d5] mb-2">
+                          2. Employment Details
+                        </h4>
+                        <div className="rounded-xl border border-gray-200 overflow-hidden">
+                          <table className="min-w-full divide-y divide-gray-100 text-xs">
+                            <tbody className="bg-white divide-y divide-gray-100">
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700 w-1/3">Current / Last Employer:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.currentEmployerName || "N/A"}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Employment Tenure:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  {selectedApplicant.employmentFromDate || "N/A"} to {selectedApplicant.employmentToDate || "Present"}
+                                </td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Role Type / Overseas:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  {selectedApplicant.employmentType || "FTE"} · Overseas Exp: {selectedApplicant.overseasExperience || "No"}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Notice Period / LWD:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  Notice: {selectedApplicant.noticePeriod || "30 Days"} · LWD: {selectedApplicant.lastWorkingDay || "N/A"}
+                                </td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Bench / Market Profile:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.benchOrMarketProfile || "Market Profile"}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Contract Role Awareness:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.contractRoleAwareness || "Yes"}</td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Holding Offers / Shifts:</td>
+                                <td className="px-3 py-2 text-gray-900">
+                                  Holding Offers: {selectedApplicant.holdingOtherOffers || "No"} · Shifts: {selectedApplicant.shiftAvailability || "Yes"}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Reason for Change:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.reasonForChange || "N/A"}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* 3. Skills Assessment Table with Recruiter Ratings */}
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0092d5] mb-2">
+                          3. Skills Assessment & Soft Skills
+                        </h4>
+                        {selectedApplicant.skillsAssessment && selectedApplicant.skillsAssessment.length > 0 ? (
+                          <div className="rounded-xl border border-gray-200 overflow-x-auto mb-3">
+                            <table className="min-w-full text-xs">
+                              <thead>
+                                <tr className="bg-gray-100 text-gray-700 font-bold">
+                                  <th className="px-2.5 py-2 text-left">Top Skill</th>
+                                  <th className="px-2.5 py-2 text-left">Projects</th>
+                                  <th className="px-2.5 py-2 text-left">Exp (Yrs)</th>
+                                  <th className="px-2.5 py-2 text-left">Cand. Rating</th>
+                                  <th className="px-2.5 py-2 text-left text-purple-700">Recruiter Rating (1-5)</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {selectedApplicant.skillsAssessment.map((s, idx) => (
+                                  <tr key={idx} className="hover:bg-blue-50/20">
+                                    <td className="px-2.5 py-2 font-bold text-gray-900">{s.skillName || `Skill #${idx + 1}`}</td>
+                                    <td className="px-2.5 py-2 text-gray-700">{s.projectsHandled || "—"}</td>
+                                    <td className="px-2.5 py-2 text-gray-700">{s.relevantExperience || "—"}</td>
+                                    <td className="px-2.5 py-2 text-[#0092d5] font-semibold">{s.candidateRating || "—"}/5</td>
+                                    <td className="px-2.5 py-2">
+                                      <select
+                                        value={s.recruiterRating || 4}
+                                        onChange={(e) =>
+                                          handleSkillRatingChange(idx, parseInt(e.target.value))
+                                        }
+                                        className="rounded-lg border border-purple-300 px-2 py-1 text-xs text-purple-900 bg-purple-50/50 font-bold focus:outline-none"
+                                      >
+                                        {[1, 2, 3, 4, 5].map((val) => (
+                                          <option key={val} value={val}>
+                                            {val} Star{val > 1 ? "s" : ""}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 bg-gray-50 rounded-xl text-xs text-gray-600 mb-3 border border-gray-200">
+                            <strong>Skills:</strong> {Array.isArray(selectedApplicant.skills) ? selectedApplicant.skills.join(", ") : selectedApplicant.skills || "N/A"}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4. Deloitte Details */}
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0092d5] mb-2">
+                          4. Deloitte Association
+                        </h4>
+                        <div className="rounded-xl border border-gray-200 overflow-hidden">
+                          <table className="min-w-full divide-y divide-gray-100 text-xs">
+                            <tbody className="bg-white divide-y divide-gray-100">
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700 w-1/3">Worked with Deloitte:</td>
+                                <td className="px-3 py-2 font-semibold text-gray-900">{selectedApplicant.earlierWorkedWithDeloitte || "No"}</td>
+                              </tr>
+                              {selectedApplicant.earlierWorkedWithDeloitte === "Yes" && (
+                                <>
+                                  <tr>
+                                    <td className="px-3 py-2 font-bold text-gray-700">Deloitte Tenure:</td>
+                                    <td className="px-3 py-2 text-gray-900">
+                                      {selectedApplicant.deloitteTenureFrom || "N/A"} to {selectedApplicant.deloitteTenureTo || "N/A"}
+                                    </td>
+                                  </tr>
+                                  <tr className="bg-gray-50/70">
+                                    <td className="px-3 py-2 font-bold text-gray-700">Deloitte Type / Entity:</td>
+                                    <td className="px-3 py-2 text-gray-900">
+                                      {selectedApplicant.deloitteEmploymentType || "N/A"} · {selectedApplicant.deloitteEntity || "N/A"}
+                                    </td>
+                                  </tr>
+                                  <tr>
+                                    <td className="px-3 py-2 font-bold text-gray-700">Reason for Leaving:</td>
+                                    <td className="px-3 py-2 text-gray-900">{selectedApplicant.reasonForLeavingDeloitte || "N/A"}</td>
+                                  </tr>
+                                </>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* 5. Other Information */}
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#0092d5] mb-2">
+                          5. Other Information
+                        </h4>
+                        <div className="rounded-xl border border-gray-200 overflow-hidden">
+                          <table className="min-w-full divide-y divide-gray-100 text-xs">
+                            <tbody className="bg-white divide-y divide-gray-100">
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700 w-1/3">Relevant Documents:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.relevantDocuments || "N/A"}</td>
+                              </tr>
+                              <tr>
+                                <td className="px-3 py-2 font-bold text-gray-700">Long Leave in Next 6 Mo:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.longLeavePlan || "No"}</td>
+                              </tr>
+                              <tr className="bg-gray-50/70">
+                                <td className="px-3 py-2 font-bold text-gray-700">Other Inputs / Concerns:</td>
+                                <td className="px-3 py-2 text-gray-900">{selectedApplicant.otherComments || selectedApplicant.extraInformation || "None"}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* 6. Recruiter Details (Editable in Admin Modal) */}
+                      <div className="p-3.5 bg-purple-50/40 rounded-xl border border-purple-200">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-purple-900 mb-3 flex items-center justify-between">
+                          <span>6. Recruiter Details</span>
+                          <span className="text-[10px] font-normal text-purple-600">Editable by Recruiter</span>
+                        </h4>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                              Deloitte Recruiter:
+                            </label>
+                            <input
+                              type="text"
+                              value={selectedApplicant.deloitteRecruiter || ""}
+                              onChange={(e) =>
+                                handleFieldChange("deloitteRecruiter", e.target.value)
+                              }
+                              placeholder="Deloitte Recruiter Name"
+                              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:border-purple-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                              Deloitte CRM:
+                            </label>
+                            <input
+                              type="text"
+                              value={selectedApplicant.deloitteCRM || ""}
+                              onChange={(e) =>
+                                handleFieldChange("deloitteCRM", e.target.value)
+                              }
+                              placeholder="Deloitte CRM Partner / Lead"
+                              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:border-purple-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                              Vendor Recruiter Name:
+                            </label>
+                            <input
+                              type="text"
+                              value={selectedApplicant.vendorRecruiterName || ""}
+                              onChange={(e) =>
+                                handleFieldChange("vendorRecruiterName", e.target.value)
+                              }
+                              placeholder="Vendor Recruiter (e.g. Abdul Razzak)"
+                              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:border-purple-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                              Vendor Coordinator:
+                            </label>
+                            <input
+                              type="text"
+                              value={selectedApplicant.vendorCoordinator || ""}
+                              onChange={(e) =>
+                                handleFieldChange("vendorCoordinator", e.target.value)
+                              }
+                              placeholder="Vendor Coordinator Name"
+                              className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 bg-white focus:outline-none focus:border-purple-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
 
                       {/* Evaluation Form Fields */}
                       <div className="pt-4 border-t border-gray-100 space-y-4">
